@@ -1,226 +1,277 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Postira Email Sender</title>
-
 <style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  background: #080808;
-  color: white;
-  font-family: Arial, sans-serif;
-  padding: 20px;
-}
-
-.container {
-  max-width: 550px;
-  margin: 30px auto;
-  background: #111;
-  padding: 25px;
-  border: 1px solid #333;
-  border-radius: 16px;
-}
-
-h2 {
-  color: #d4af37;
-  margin-bottom: 8px;
-}
-
-p {
-  color: #999;
-  margin-bottom: 22px;
-  font-size: 14px;
-}
-
-label {
-  display: block;
-  margin: 15px 0 7px;
-  color: #d4af37;
-  font-size: 13px;
-}
-
-input, textarea {
-  width: 100%;
-  padding: 13px;
-  background: #080808;
-  border: 1px solid #333;
-  border-radius: 8px;
-  color: white;
-  outline: none;
-}
-
-input:focus, textarea:focus {
-  border-color: #d4af37;
-}
-
-textarea {
-  min-height: 130px;
-  resize: vertical;
-}
-
-button {
-  width: 100%;
-  padding: 15px;
-  margin-top: 20px;
-  background: #d4af37;
-  border: none;
-  border-radius: 8px;
-  font-weight: bold;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.5;
-}
-
-#status {
-  margin-top: 18px;
-  padding: 12px;
-  border-radius: 8px;
-  display: none;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#080808;color:#fff;font-family:Arial,sans-serif;padding:16px}
+.container{max-width:640px;margin:20px auto;background:#111;padding:22px;border:1px solid #333;border-radius:16px}
+h2{color:#d4af37;margin-bottom:6px}
+h3{color:#d4af37;font-size:14px;margin:22px 0 4px}
+p,.hint{color:#999;font-size:12px;line-height:1.5}
+label{display:block;margin:14px 0 6px;color:#d4af37;font-size:13px}
+input,textarea,select{width:100%;padding:12px;background:#080808;border:1px solid #333;border-radius:8px;color:#fff;outline:none;font-size:14px}
+input:focus,textarea:focus{border-color:#d4af37}
+textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:10px}.row>div{flex:1}
+button{width:100%;padding:14px;margin-top:14px;background:#d4af37;border:none;border-radius:8px;font-weight:bold;font-size:14px;cursor:pointer}
+button.alt{background:#222;color:#d4af37;border:1px solid #333}
+button.stop{background:#7a1f1f;color:#fff}
+button:disabled{opacity:.5}
+#status,#preview,#log{margin-top:14px;padding:12px;border-radius:8px;background:#1a1a1a;font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap;display:none;line-height:1.5}
+#log{max-height:220px;overflow:auto;font-family:monospace}
+.bar{height:6px;background:#222;border-radius:4px;margin-top:10px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:#d4af37}
 </style>
 </head>
-
 <body>
-
 <div class="container">
-
 <h2>POSTIRA MAIL</h2>
-<p>Simple bulk email sender powered by Brevo.</p>
+<p>Bulk sender via Brevo with rotating pitches, throttling and a compliance footer.</p>
 
+<h3>Brevo</h3>
 <label>Brevo API Key</label>
-<input type="password" id="apiKey" placeholder="Enter your Brevo API key">
+<input type="password" id="apiKey" placeholder="xkeysib-...">
+<div class="row">
+<div><label>Sender Name</label><input id="senderName" placeholder="Your name"></div>
+<div><label>Verified Sender Email</label><input type="email" id="senderEmail" placeholder="you@yourdomain.com"></div>
+</div>
+<label>Reply-To (optional)</label>
+<input type="email" id="replyTo" placeholder="Where replies should go">
+<label>Business postal address (required, goes in footer)</label>
+<input id="address" placeholder="123 Main St, City, State ZIP">
 
-<label>Sender Name</label>
-<input id="senderName" placeholder="Postira">
+<h3>Recipients</h3>
+<label>One per line. Optional first name: email, Name</label>
+<textarea id="recipients" placeholder="jane.doe@agency.com&#10;josh@team.com, Josh"></textarea>
+<p class="hint">Duplicates, generic inboxes (info@, sold@, photos@...), your do-not-email list and anyone already sent are skipped automatically.</p>
+<label>Do-not-email list (people who opted out)</label>
+<textarea id="suppress" style="min-height:60px" placeholder="emails that replied 'no thanks'"></textarea>
 
-<label>Verified Sender Email</label>
-<input type="email" id="senderEmail" placeholder="you@yourdomain.com">
+<h3>Pitch rotation</h3>
+<p>Each recipient gets a different template (never the same twice in a row). Use {{name}}, {{sender}}, and spintax like {Hi|Hey|Hello}. Separate templates with a line containing only ===. First line of each is the subject.</p>
+<label>Templates</label>
+<textarea id="templates" style="min-height:420px"></textarea>
+<button class="alt" onclick="resetTemplates()">Reset to default pitches</button>
 
-<label>Recipient Emails</label>
-<textarea id="recipients" placeholder="email1@example.com, email2@example.com&#10;email3@example.com"></textarea>
+<h3>Sending</h3>
+<div class="row">
+<div><label>Min delay (sec)</label><input type="number" id="minDelay" value="20" min="1"></div>
+<div><label>Max delay (sec)</label><input type="number" id="maxDelay" value="60" min="1"></div>
+<div><label>Max per run</label><input type="number" id="maxRun" value="10" min="1"></div>
+</div>
 
-<label>Email Subject</label>
-<input id="subject" placeholder="Your email subject">
+<button class="alt" onclick="doPreview()">PREVIEW 3 SAMPLES</button>
+<button id="sendBtn" onclick="startSend()">SEND EMAILS</button>
+<button id="stopBtn" class="stop" onclick="stopSend()" style="display:none">STOP</button>
 
-<label>Email Message</label>
-<textarea id="message" placeholder="Write your email here..."></textarea>
-
-<button id="sendBtn" onclick="sendEmails()">SEND EMAILS</button>
-
+<div class="bar"><i id="barFill"></i></div>
+<div id="preview"></div>
 <div id="status"></div>
-
+<div id="log"></div>
 </div>
 
 <script>
-async function sendEmails() {
+const DEFAULT_TEMPLATES = `A faster way to make posters for your business
+{Hi|Hey|Hello} {{name}},
 
-  const apiKey = document.getElementById("apiKey").value.trim();
-  const senderName = document.getElementById("senderName").value.trim();
-  const senderEmail = document.getElementById("senderEmail").value.trim();
-  const recipientsText = document.getElementById("recipients").value;
-  const subject = document.getElementById("subject").value.trim();
-  const message = document.getElementById("message").value;
+If you promote your business on Instagram, WhatsApp status or in print, Postira can save you hours. You type your message, like a sale, an event or a new product, and get a branded, ready-to-post poster in seconds. No designer, no design software.
 
-  const status = document.getElementById("status");
-  const button = document.getElementById("sendBtn");
+Try it free: https://postira.onrender.com
 
-  const recipients = recipientsText
-    .split(/[\s,;]+/)
-    .map(email => email.trim())
-    .filter(Boolean);
+Worth a look?
+{{sender}}
+===
+Promo posters in seconds, no designer needed
+{Hi|Hey} {{name}},
 
-  if (!apiKey || !senderName || !senderEmail ||
-      !recipients.length || !subject || !message) {
-    alert("Please complete all fields.");
-    return;
-  }
+I built Postira for businesses that post often. Type "Weekend sale, 20% off" or "Grand opening Saturday" and it gives you a bold, finished poster in portrait, square or landscape.
 
-  const invalid = recipients.filter(email =>
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  );
+Free to start: https://postira.onrender.com
 
-  if (invalid.length) {
-    alert("Invalid email addresses: " + invalid.join(", "));
-    return;
-  }
+{Let me know what you think|Curious what you think|Happy to hear your feedback}.
+{{sender}}
+===
+New: turn your voice into a talking video
+{Hello|Hi} {{name}},
 
-  button.disabled = true;
-  button.textContent = "SENDING...";
+Postira now has Animate. Pick a presenter, upload a short voice clip of your own, and it makes a lip-synced talking video you can post on social media. It runs in your browser, nothing to install.
 
-  status.style.display = "block";
-  status.style.background = "#222";
-  status.textContent = "Sending emails...";
+The free plan includes 3 presenters and up to 5 videos a day: https://postira.onrender.com
 
-  let successful = 0;
-  let failed = 0;
+{Thanks|Best|Cheers},
+{{sender}}
+===
+Keep your social feed active without the hassle
+Hi {{name}},
 
-  try {
+Posting consistently brings in customers, but making content every day is a grind. With Postira you type what you want to announce and get a ready-to-post poster, built for Instagram, WhatsApp status or print.
 
-    // Send individually to protect recipient privacy.
-    for (const email of recipients) {
+Try it free at https://postira.onrender.com and see if it saves you time.
 
-      try {
-        const response = await fetch(
-          "https://api.brevo.com/v3/smtp/email",
-          {
-            method: "POST",
-            headers: {
-              "accept": "application/json",
-              "api-key": apiKey,
-              "content-type": "application/json"
-            },
-            body: JSON.stringify({
-              sender: {
-                name: senderName,
-                email: senderEmail
-              },
-              to: [{ email: email }],
-              subject: subject,
-              textContent: message
-            })
-          }
-        );
+{{sender}}
+===
+Make ads and announcements in under a minute
+{Hey|Hi} {{name}},
 
-        if (response.ok) {
-          successful++;
-        } else {
-          failed++;
-          console.error(email, await response.text());
-        }
+Whether it is a promo, an event, a new service or a price update, Postira turns one line of text into a branded poster. You can also create a talking video from a voice clip with Animate.
 
-      } catch (error) {
-        failed++;
-        console.error(email, error);
-      }
+Free to try: https://postira.onrender.com
 
-      status.textContent =
-        `Progress: ${successful + failed}/${recipients.length} | Sent: ${successful} | Failed: ${failed}`;
-    }
+{Would this help your marketing?|Think it could help?}
+{{sender}}
+===
+Made something for businesses that post a lot
+{Hello|Hi} {{name}},
 
-    status.style.background = "#18251a";
-    status.textContent =
-      `Finished! Successfully sent: ${successful}. Failed: ${failed}.`;
+Postira creates posters and talking videos for shops, restaurants, salons, coaches, agents, events and anyone else who promotes online. It is quick, works in your browser, and has a free plan so you can test it on one post before deciding anything.
 
-  } finally {
-    button.disabled = false;
-    button.textContent = "SEND EMAILS";
-  }
+https://postira.onrender.com
+
+{Thanks for your time|Appreciate you taking a look},
+{{sender}}`;
+
+const GENERIC = /^(info|sold|photos?|admin|support|sales|contact|hello|office|team|bugreport|clients?|noreply|no-reply|mail|marketing|billing|help|listings?|leads?)\d*$/i;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v===null? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+};
+let running = false, stopFlag = false;
+
+// restore saved fields (API key is never saved)
+['senderName','senderEmail','replyTo','address','suppress','minDelay','maxDelay','maxRun'].forEach(id => {
+  const v = store.get('pm_'+id, null); if (v !== null) $(id).value = v;
+});
+$('templates').value = store.get('pm_templates', DEFAULT_TEMPLATES);
+function resetTemplates(){ $('templates').value = DEFAULT_TEMPLATES; }
+function saveFields(){
+  ['senderName','senderEmail','replyTo','address','suppress','minDelay','maxDelay','maxRun','templates']
+    .forEach(id => store.set('pm_'+id, $(id).value));
 }
-</script>
 
+function spin(t){
+  let prev;
+  do { prev = t; t = t.replace(/\{([^{}]*\|[^{}]*)\}/g, (_, o) => { const a = o.split('|'); return a[Math.floor(Math.random()*a.length)]; }); } while (t !== prev);
+  return t;
+}
+function guessName(email){
+  const local = email.split('@')[0];
+  if (!/[._-]/.test(local)) return '';
+  const first = local.split(/[._-]/)[0];
+  if (!/^[a-z]{3,}$/i.test(first) || !/[aeiouy]/i.test(first)) return '';
+  return first[0].toUpperCase() + first.slice(1).toLowerCase();
+}
+function parseRecipients(){
+  const suppressed = new Set($('suppress').value.split(/[\s,;]+/).map(s=>s.toLowerCase()).filter(Boolean));
+  const sent = new Set(store.get('pm_sent', []));
+  const seen = new Set(), list = [], skipped = [];
+  $('recipients').value.split('\n').forEach(line => {
+    if (!line.trim()) return;
+    const parts = line.split(/[,;\t]/).map(s=>s.trim());
+    const email = (parts[0]||'').toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { skipped.push(email+' (invalid)'); return; }
+    if (seen.has(email)) { skipped.push(email+' (duplicate)'); return; }
+    seen.add(email);
+    if (GENERIC.test(email.split('@')[0])) { skipped.push(email+' (generic inbox)'); return; }
+    if (suppressed.has(email)) { skipped.push(email+' (opted out)'); return; }
+    if (sent.has(email)) { skipped.push(email+' (already sent)'); return; }
+    list.push({ email, name: parts[1] || guessName(email) || 'there' });
+  });
+  return { list, skipped };
+}
+function parseTemplates(){
+  return $('templates').value.split(/^\s*===\s*$/m).map(b => b.trim()).filter(Boolean).map(b => {
+    const i = b.indexOf('\n');
+    return { subject: b.slice(0, i).trim(), body: b.slice(i+1).trim() };
+  }).filter(t => t.subject && t.body);
+}
+function build(tpl, r){
+  const sender = $('senderName').value.trim();
+  const fill = s => spin(s).replaceAll('{{name}}', r.name).replaceAll('{{sender}}', sender);
+  const footer = `\n\n--\n${sender}\n${$('address').value.trim()}\nNot interested? Just reply "no thanks" and I won't email you again.`;
+  return { subject: fill(tpl.subject), text: fill(tpl.body) + footer };
+}
+function pickOrder(n, count){
+  // shuffled cycle, never the same template twice in a row
+  const order = []; let last = -1;
+  while (order.length < count){
+    const bag = [...Array(n).keys()].sort(()=>Math.random()-.5);
+    if (bag[0] === last && n > 1) bag.push(bag.shift());
+    bag.forEach(i => { order.push(i); last = i; });
+  }
+  return order.slice(0, count);
+}
+function show(id, text){ const e = $(id); e.style.display='block'; e.textContent = text; }
+function log(t){ const e = $('log'); e.style.display='block'; e.textContent += t+'\n'; e.scrollTop = e.scrollHeight; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function doPreview(){
+  const tpls = parseTemplates(); if (!tpls.length) return alert('Add at least one template.');
+  const { list, skipped } = parseRecipients();
+  const sample = (list.length ? list : [{email:'jane.doe@example.com', name:'Jane'}]).slice(0,3);
+  const order = pickOrder(tpls.length, sample.length);
+  let out = `${list.length} recipients ready, ${skipped.length} skipped.\n` + (skipped.length ? 'Skipped: '+skipped.join(', ')+'\n' : '') + '\n';
+  sample.forEach((r,i) => { const m = build(tpls[order[i]], r); out += `To: ${r.email}\nSubject: ${m.subject}\n\n${m.text}\n\n-----\n\n`; });
+  show('preview', out);
+}
+
+async function startSend(){
+  if (running) return;
+  const apiKey = $('apiKey').value.trim();
+  const senderName = $('senderName').value.trim();
+  const senderEmail = $('senderEmail').value.trim();
+  const replyTo = $('replyTo').value.trim();
+  if (!apiKey || !senderName || !senderEmail || !$('address').value.trim()) return alert('API key, sender name, sender email and postal address are required.');
+  const tpls = parseTemplates(); if (!tpls.length) return alert('Add at least one template.');
+  let { list } = parseRecipients();
+  const maxRun = Math.max(1, +$('maxRun').value || 10);
+  list = list.slice(0, maxRun);
+  if (!list.length) return alert('No valid recipients to send to.');
+  if (!confirm(`Send to ${list.length} recipient(s)?`)) return;
+
+  saveFields();
+  const minD = Math.max(1, +$('minDelay').value || 20), maxD = Math.max(minD, +$('maxDelay').value || 60);
+  const order = pickOrder(tpls.length, list.length);
+  running = true; stopFlag = false;
+  $('sendBtn').disabled = true; $('stopBtn').style.display = 'block'; $('log').textContent = '';
+  let ok = 0, bad = 0;
+  const sentSet = new Set(store.get('pm_sent', []));
+
+  for (let i = 0; i < list.length; i++){
+    if (stopFlag) { log('Stopped.'); break; }
+    const r = list[i], m = build(tpls[order[i]], r);
+    const payload = {
+      sender: { name: senderName, email: senderEmail },
+      to: [{ email: r.email }],
+      subject: m.subject,
+      textContent: m.text,
+      headers: { 'List-Unsubscribe': `<mailto:${replyTo || senderEmail}?subject=unsubscribe>` }
+    };
+    if (replyTo) payload.replyTo = { email: replyTo };
+    try {
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method:'POST',
+        headers:{ accept:'application/json','api-key':apiKey,'content-type':'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok){ ok++; sentSet.add(r.email); store.set('pm_sent', [...sentSet]); log(`OK   ${r.email}  [template ${order[i]+1}]`); }
+      else { bad++; log(`FAIL ${r.email}  ${(await res.text()).slice(0,140)}`); }
+    } catch(e){ bad++; log(`FAIL ${r.email}  ${e.message}`); }
+    show('status', `Progress ${ok+bad}/${list.length} | Sent ${ok} | Failed ${bad}`);
+    $('barFill').style.width = ((ok+bad)/list.length*100)+'%';
+    if (i < list.length-1 && !stopFlag){
+      const wait = (minD + Math.random()*(maxD-minD))*1000;
+      log(`waiting ${Math.round(wait/1000)}s...`);
+      await sleep(wait);
+    }
+  }
+  running = false;
+  $('sendBtn').disabled = false; $('stopBtn').style.display = 'none';
+  show('status', `Finished. Sent ${ok}, failed ${bad}. Keep this tab open while sending.`);
+}
+function stopSend(){ stopFlag = true; }
+</script>
 </body>
 </html>
