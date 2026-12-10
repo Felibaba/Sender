@@ -28,7 +28,7 @@ button:disabled{opacity:.5}
 <body>
 <div class="container">
 <h2>POSTIRA MAIL</h2>
-<p>Bulk sender via Brevo with rotating pitches, throttling and a compliance footer.</p>
+<p>Bulk sender via Brevo with rotating pitches. Your settings are saved on this device; only recipients are not.</p>
 
 <h3>Brevo</h3>
 <label>Brevo API Key</label>
@@ -57,8 +57,8 @@ button:disabled{opacity:.5}
 
 <h3>Sending</h3>
 <div class="row">
-<div><label>Min delay (sec)</label><input type="number" id="minDelay" value="20" min="1"></div>
-<div><label>Max delay (sec)</label><input type="number" id="maxDelay" value="60" min="1"></div>
+<div><label>Min delay (sec)</label><input type="number" id="minDelay" value="3" min="1"></div>
+<div><label>Max delay (sec)</label><input type="number" id="maxDelay" value="4" min="1"></div>
 <div><label>Max per run</label><input type="number" id="maxRun" value="10" min="1"></div>
 </div>
 
@@ -140,16 +140,20 @@ const store = {
 };
 let running = false, stopFlag = false;
 
-// restore saved fields (API key is never saved)
-['senderName','senderEmail','replyTo','address','suppress','minDelay','maxDelay','maxRun'].forEach(id => {
+// restore saved fields (everything except the recipient list)
+if (store.get('pm_ver', 0) < 2) {
+  ['minDelay','maxDelay'].forEach(k => { try{ localStorage.removeItem('pm_'+k); }catch{} });
+  store.set('pm_ver', 2);
+}
+const SAVED = ['apiKey','senderName','senderEmail','replyTo','address','suppress','minDelay','maxDelay','maxRun','templates'];
+SAVED.forEach(id => {
+  if (id === 'templates') return;
   const v = store.get('pm_'+id, null); if (v !== null) $(id).value = v;
 });
 $('templates').value = store.get('pm_templates', DEFAULT_TEMPLATES);
-function resetTemplates(){ $('templates').value = DEFAULT_TEMPLATES; }
-function saveFields(){
-  ['senderName','senderEmail','replyTo','address','suppress','minDelay','maxDelay','maxRun','templates']
-    .forEach(id => store.set('pm_'+id, $(id).value));
-}
+function saveFields(){ SAVED.forEach(id => store.set('pm_'+id, $(id).value)); }
+SAVED.forEach(id => $(id).addEventListener('input', saveFields));
+function resetTemplates(){ $('templates').value = DEFAULT_TEMPLATES; saveFields(); }
 
 function spin(t){
   let prev;
@@ -232,7 +236,7 @@ async function startSend(){
   if (!confirm(`Send to ${list.length} recipient(s)?`)) return;
 
   saveFields();
-  const minD = Math.max(1, +$('minDelay').value || 20), maxD = Math.max(minD, +$('maxDelay').value || 60);
+  const minD = Math.max(1, +$('minDelay').value || 3), maxD = Math.max(minD, +$('maxDelay').value || 4);
   const order = pickOrder(tpls.length, list.length);
   running = true; stopFlag = false;
   $('sendBtn').disabled = true; $('stopBtn').style.display = 'block'; $('log').textContent = '';
